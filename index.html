@@ -66,7 +66,7 @@
 (function(){
   'use strict';
   var W=320,H=240; // 40x30 mm a 8 puntos/mm
-  var etiquetas=[], impresora=null, ocupado=false;
+  var etiquetas=[], impresora=null, ocupado=false, pendienteAuto=false;
   var $=function(id){return document.getElementById(id);};
   function estado(t,c){var e=$('estado');e.textContent=t;e.className=c||'';}
 
@@ -127,8 +127,10 @@
     if(!obj||!Array.isArray(obj.etiquetas))return false;
     var cp=Math.max(1,Math.min(10,parseInt(obj.copias,10)||1));etiquetas=[];
     obj.etiquetas.slice(0,300).forEach(function(e){e.elab=e.elab||e.elabora||'';for(var k=0;k<cp;k++)etiquetas.push(e);});
+    pendienteAuto=!!obj.auto;
     pintar();
     estado(etiquetas.length+' etiqueta(s) recibida(s). '+(impresora?'Lista para imprimir.':'Conecte la impresora para imprimir.'),'ok');
+    if(pendienteAuto&&impresora&&!ocupado){pendienteAuto=false;setTimeout(imprimir,300);}
     return true;
   }
   function leerHash(){
@@ -157,6 +159,7 @@
       $('bCon').textContent='Impresora conectada ✓';
       estado('Conectada a '+(dev.name||'la impresora')+'.','ok');
       $('bImp').disabled=!etiquetas.length;
+      if(pendienteAuto&&etiquetas.length){pendienteAuto=false;imprimir();}
     }catch(e){
       if(e&&e.name==='NotFoundError'){estado('No se seleccionó ninguna impresora.');return;}
       estado('No se pudo conectar: '+(e&&e.message||e),'er');
@@ -195,6 +198,7 @@
     var v=new Date(h.getTime()+45*864e5);
     cargar({etiquetas:[{sabor:'Sabor de prueba',lote:'20000101-01-001',elab:f(h),vence:f(v),n:1,de:1}]});
   };
+  window.addEventListener('hashchange',leerHash);
   if(!leerHash())pintar();
   if(!navigator.bluetooth)estado('Este navegador no permite Bluetooth. Abra esta página en Chrome (Android) o use la imagen.','er');
 })();
