@@ -106,6 +106,7 @@
     x.font='700 24px system-ui,Arial,sans-serif';
     x.fillText('Elab: '+(e.elab||''),m,178);
     x.fillText('Vence: '+(e.vence||''),m,206);
+    if(!e.n&&e.basqueta){x.font='700 22px system-ui,Arial,sans-serif';var bq=String(e.basqueta),bw2=x.measureText(bq).width;x.fillText(bq,W-m-bw2,180);}
     if(e.n&&e.de){var b=e.n+'/'+e.de;x.font='700 22px system-ui,Arial,sans-serif';var bw=x.measureText(b).width;x.fillText(b,W-m-bw,180);}
     return c;
   }
@@ -124,7 +125,8 @@
 
   function cargar(obj){
     if(!obj||!Array.isArray(obj.etiquetas))return false;
-    etiquetas=obj.etiquetas.slice(0,300);
+    var cp=Math.max(1,Math.min(10,parseInt(obj.copias,10)||1));etiquetas=[];
+    obj.etiquetas.slice(0,300).forEach(function(e){e.elab=e.elab||e.elabora||'';for(var k=0;k<cp;k++)etiquetas.push(e);});
     pintar();
     estado(etiquetas.length+' etiqueta(s) recibida(s). '+(impresora?'Lista para imprimir.':'Conecte la impresora para imprimir.'),'ok');
     return true;
