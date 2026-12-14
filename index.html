@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Etiquetas</title>
+<style>
+  :root{--bg:#f6f3ee;--card:#fff;--tx:#1d1b18;--mut:#6d675f;--ac:#b4235f;--ok:#1f7a45;--er:#b3261e;--bd:#ddd6cb}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,sans-serif;padding:16px;max-width:900px;margin-inline:auto}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+  button{font:inherit;border:0;border-radius:10px;padding:14px 18px;background:var(--ac);color:#fff;font-weight:600;min-height:48px}
+  button.sec{background:#fff;color:var(--tx);border:1px solid var(--bd)}
+  button:disabled{opacity:.45}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  #estado{font-size:14px;color:var(--mut)} #estado.ok{color:var(--ok)} #estado.er{color:var(--er)}
+  #prog{height:8px;background:#eee;border-radius:6px;overflow:hidden;margin-top:10px;display:none}
+  #prog i{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
+  #lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+  #lista canvas{width:100%;height:auto;border:1px solid var(--bd);border-radius:6px;background:#fff}
+  .num{font-size:12px;color:var(--mut);text-align:center}
+  .peq{font-size:12px;color:var(--mut)}
+  @media print{
+    @page{size:40mm 30mm;margin:0}
+    body{background:#fff;padding:0;max-width:none}
+    .card,h1,.sub,.num,.peq{display:none!important}
+    #lista{display:block}
+    #lista>div{page-break-after:always}
+    #lista canvas{width:40mm;height:30mm;border:0;border-radius:0;display:block}
+  }
+</style>
+</head>
+<body>
+<h1>Etiquetas</h1>
+<p class="sub">Etiquetas de 40 × 30 mm.</p>
+
+<div class="card">
+  <div class="row">
+    <button id="bCon">Conectar impresora</button>
+    <button id="bImp" disabled>Imprimir todas</button>
+    <button id="bPrueba" class="sec">Etiqueta de prueba</button>
+  </div>
+  <div id="estado" style="margin-top:10px">Sin conectar. Encienda la impresora y toque «Conectar impresora».</div>
+  <div id="prog"><i></i></div>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between">
+    <b id="titLista">Etiquetas</b>
+    <span class="row">
+      <button id="bPng" class="sec">Descargar imagen</button>
+      <button id="bNav" class="sec">Imprimir desde el navegador</button>
+    </span>
+  </div>
+  <p class="peq">Si no puede usar Bluetooth, descargue la imagen o use «Imprimir desde el navegador».</p>
+  <div id="lista"></div>
+</div>
+
+<p class="peq">Protocolo de impresión basado en <a href="https://github.com/khromov/supvan-katasymbol-printer-web-ui">supvan-katasymbol-printer-web-ui</a> (MIT).</p>
+
+<script src="lzma.js"></script>
+<script src="print.js"></script>
+<script>
+(function(){
+  'use strict';
+  var W=320,H=240; // 40x30 mm a 8 puntos/mm
+  var etiquetas=[], impresora=null, ocupado=false;
+  var $=function(id){return document.getElementById(id);};
+  function estado(t,c){var e=$('estado');e.textContent=t;e.className=c||'';}
+
+  function fit(ctx,txt,maxW,start,min,weight){
+    var s=start;
+    for(;s>min;s-=2){ctx.font=weight+' '+s+'px system-ui,Arial,sans-serif';if(ctx.measureText(txt).width<=maxW)break;}
+    return s;
+  }
+  function dib(e){
+    var c=document.createElement('canvas');c.width=W;c.height=H;
+    var x=c.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';x.textBaseline='top';
+    var m=12,iw=W-2*m;
+            var tipo=(e.tipo||'').toUpperCase();
+    if(tipo){x.font='700 20px system-ui,Arial,sans-serif';var tw=x.measureText(tipo).width+16;
+      x.fillRect(W-m-tw,m-2,tw,26);x.fillStyle='#fff';x.fillText(tipo,W-m-tw+8,m+1);x.fillStyle='#000';}
+    // Sabor (hasta 2 líneas)
+    var sab=String(e.sabor||'').trim(),y=44;
+    var s=fit(x,sab,iw,56,26,'800');
+    x.font='800 '+s+'px system-ui,Arial,sans-serif';
+    if(x.measureText(sab).width<=iw){x.fillText(sab,m,y+6);}
+    else{
+      var p=sab.split(' '),l1='',l2='';
+      for(var i=0;i<p.length;i++){var t=(l1?l1+' ':'')+p[i];x.font='800 30px system-ui,Arial,sans-serif';
+        if(x.measureText(t).width<=iw&&!l2)l1=t;else l2=(l2?l2+' ':'')+p[i];}
+      var s1=fit(x,l1||sab,iw,34,16,'800');x.font='800 '+s1+'px system-ui,Arial,sans-serif';x.fillText(l1||sab,m,y);
+      if(l2){var s2=fit(x,l2,iw,34,16,'800');x.font='800 '+s2+'px system-ui,Arial,sans-serif';x.fillText(l2,m,y+38);}
+    }
+    // Línea
+    x.fillRect(m,112,iw,3);
+    // Lote
+    x.font='700 18px system-ui,Arial,sans-serif';x.fillText('LOTE',m,118);
+    var lote=String(e.lote||'');
+    var sm=32;for(;sm>14;sm-=2){x.font='800 '+sm+'px "Courier New",monospace';if(x.measureText(lote).width<=iw)break;}
+    x.fillText(lote,m,138);
+    // Fechas
+    x.font='700 24px system-ui,Arial,sans-serif';
+    x.fillText('Elab: '+(e.elab||''),m,178);
+    x.fillText('Vence: '+(e.vence||''),m,206);
+    if(e.n&&e.de){var b=e.n+'/'+e.de;x.font='700 22px system-ui,Arial,sans-serif';var bw=x.measureText(b).width;x.fillText(b,W-m-bw,180);}
+    return c;
+  }
+
+  function pintar(){
+    var L=$('lista');L.innerHTML='';
+    etiquetas.forEach(function(e,i){
+      var d=document.createElement('div'),c=dib(e);d.appendChild(c);
+      var n=document.createElement('div');n.className='num';n.textContent=(i+1)+' de '+etiquetas.length;d.appendChild(n);
+      L.appendChild(d);
+    });
+    $('titLista').textContent='Etiquetas ('+etiquetas.length+')';
+    $('bImp').disabled=!(impresora&&etiquetas.length)||ocupado;
+    $('bPng').disabled=$('bNav').disabled=!etiquetas.length;
+  }
+
+  function cargar(obj){
+    if(!obj||!Array.isArray(obj.etiquetas))return false;
+    etiquetas=obj.etiquetas.slice(0,300);
+    pintar();
+    estado(etiquetas.length+' etiqueta(s) recibida(s). '+(impresora?'Lista para imprimir.':'Conecte la impresora para imprimir.'),'ok');
+    return true;
+  }
+  function leerHash(){
+    var m=/[#&]d=([^&]+)/.exec(location.hash);if(!m)return false;
+    try{var b=m[1].replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';
+      var j=decodeURIComponent(escape(atob(b)));return cargar(JSON.parse(j));}
+    catch(e){estado('No se pudieron leer las etiquetas del enlace.','er');return false;}
+  }
+  window.addEventListener('message',function(ev){
+    var d=ev.data;if(d&&d.etq==='etiquetas'&&cargar(d)&&ev.source&&ev.source.postMessage)ev.source.postMessage({etq:'recibido',n:etiquetas.length},'*');
+  });
+  try{if(window.opener)window.opener.postMessage({etq:'listo'},'*');}catch(e){}
+
+  function bitmaps(){
+    return etiquetas.map(function(e){var c=dib(e);var d=c.getContext('2d').getImageData(0,0,W,H);
+      return window.EtqPrinter.rgbaToBitmap(d.data,W,H,180);});
+  }
+  async function conectar(){
+    if(ocupado)return;
+    try{
+      estado('Buscando impresora…');
+      var dev=await window.EtqPrinter.Printer.request();
+      estado('Conectando con '+(dev.name||'la impresora')+'…');
+      impresora=await window.EtqPrinter.Printer.open(dev);
+      dev.addEventListener('gattserverdisconnected',function(){impresora=null;$('bCon').textContent='Conectar impresora';$('bImp').disabled=true;estado('Impresora desconectada.','er');});
+      $('bCon').textContent='Impresora conectada ✓';
+      estado('Conectada a '+(dev.name||'la impresora')+'.','ok');
+      $('bImp').disabled=!etiquetas.length;
+    }catch(e){
+      if(e&&e.name==='NotFoundError'){estado('No se seleccionó ninguna impresora.');return;}
+      estado('No se pudo conectar: '+(e&&e.message||e),'er');
+    }
+  }
+  async function imprimir(){
+    if(!impresora||!etiquetas.length||ocupado)return;
+    ocupado=true;$('bImp').disabled=true;$('prog').style.display='block';
+    var bar=$('prog').firstElementChild;
+    try{
+      var med=await impresora.media();
+      await impresora.print(bitmaps(),{paperType:(med&&med.paperType)||1,density:8,onProgress:function(t,p,n){estado(t);bar.style.width=(n?Math.round(100*p/n):0)+'%';}});
+      estado('Listo: '+etiquetas.length+' etiqueta(s) enviada(s) a imprimir.','ok');
+      try{if(window.opener)window.opener.postMessage({etq:'impreso',n:etiquetas.length},'*');}catch(e){}
+    }catch(e){estado('Error al imprimir: '+(e&&e.message||e),'er');}
+    ocupado=false;$('bImp').disabled=!(impresora&&etiquetas.length);
+    setTimeout(function(){$('prog').style.display='none';bar.style.width='0';},2500);
+  }
+  function hoja(){
+    var cols=3,rows=Math.ceil(etiquetas.length/cols),g=10;
+    var c=document.createElement('canvas');c.width=cols*(W+g)+g;c.height=rows*(H+g)+g;
+    var x=c.getContext('2d');x.fillStyle='#ccc';x.fillRect(0,0,c.width,c.height);
+    etiquetas.forEach(function(e,i){x.drawImage(dib(e),g+(i%cols)*(W+g),g+Math.floor(i/cols)*(H+g));});
+    return c;
+  }
+  function descargar(){
+    var c=hoja(),a=document.createElement('a');a.download='etiquetas.png';a.href=c.toDataURL('image/png');
+    document.body.appendChild(a);a.click();a.remove();
+  }
+  $('bCon').onclick=conectar;
+  $('bImp').onclick=imprimir;
+  $('bPng').onclick=descargar;
+  $('bNav').onclick=function(){window.print();};
+  $('bPrueba').onclick=function(){
+    var h=new Date(),f=function(d){return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+'/'+String(d.getFullYear()).slice(-2);};
+    var v=new Date(h.getTime()+45*864e5);
+    cargar({etiquetas:[{sabor:'Sabor de prueba',lote:'20000101-01-001',elab:f(h),vence:f(v),n:1,de:1}]});
+  };
+  if(!leerHash())pintar();
+  if(!navigator.bluetooth)estado('Este navegador no permite Bluetooth. Abra esta página en Chrome (Android) o use la imagen.','er');
+})();
+</script>
+</body>
+</html>
