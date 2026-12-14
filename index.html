@@ -151,18 +151,49 @@
     return etiquetas.map(function(e){var c=dib(e);var d=c.getContext('2d').getImageData(0,0,W,H);
       return window.EtqPrinter.rgbaToBitmap(d.data,W,H,180);});
   }
+  var esperando=null;
+  async function usar(dev,manual){
+    estado('Conectando con '+(dev.name||'la impresora')+'…');
+    impresora=await window.EtqPrinter.Printer.open(dev);
+    if(!dev.__etqEv){dev.__etqEv=true;dev.addEventListener('gattserverdisconnected',function(){impresora=null;$('bCon').textContent='Conectar impresora';$('bImp').disabled=true;estado('Impresora desconectada. Al encenderla se vuelve a conectar sola.','er');vigilar(dev);});}
+    $('bCon').textContent='Impresora conectada ✓';
+    estado('Conectada a '+(dev.name||'la impresora')+'.','ok');
+    $('bImp').disabled=!etiquetas.length||ocupado;
+    if(pendienteAuto&&etiquetas.length){pendienteAuto=false;imprimir();}
+  }
+  // Vuelve a conectar sola cuando la impresora se enciende o se acerca (si el navegador lo permite)
+  async function vigilar(dev){
+    if(esperando===dev||!dev.watchAdvertisements)return;
+    esperando=dev;
+    try{
+      var h=async function(){
+        dev.removeEventListener('advertisementreceived',h);esperando=null;
+        try{await dev.unwatchAdvertisements();}catch(e){}
+        if(impresora)return;
+        try{await usar(dev);}catch(e){vigilar(dev);}
+      };
+      dev.addEventListener('advertisementreceived',h);
+      await dev.watchAdvertisements();
+    }catch(e){esperando=null;}
+  }
+  // Al abrir la página: si ya se autorizó antes una impresora, se conecta sin tocar nada
+  async function autoConectar(){
+    try{
+      if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return;
+      var devs=await navigator.bluetooth.getDevices();
+      var dev=devs.filter(function(d){return /^T0/.test(d.name||'');})[0];
+      if(!dev)return;
+      estado('Buscando la impresora…');
+      try{await usar(dev);}
+      catch(e){estado('Impresora apagada o fuera de alcance. Al encenderla se conecta sola.');vigilar(dev);}
+    }catch(e){}
+  }
   async function conectar(){
     if(ocupado)return;
     try{
       estado('Buscando impresora…');
       var dev=await window.EtqPrinter.Printer.request();
-      estado('Conectando con '+(dev.name||'la impresora')+'…');
-      impresora=await window.EtqPrinter.Printer.open(dev);
-      dev.addEventListener('gattserverdisconnected',function(){impresora=null;$('bCon').textContent='Conectar impresora';$('bImp').disabled=true;estado('Impresora desconectada.','er');});
-      $('bCon').textContent='Impresora conectada ✓';
-      estado('Conectada a '+(dev.name||'la impresora')+'.','ok');
-      $('bImp').disabled=!etiquetas.length;
-      if(pendienteAuto&&etiquetas.length){pendienteAuto=false;imprimir();}
+      await usar(dev,true);
     }catch(e){
       if(e&&e.name==='NotFoundError'){estado('No se seleccionó ninguna impresora.');return;}
       estado('No se pudo conectar: '+(e&&e.message||e),'er');
@@ -203,6 +234,7 @@
   };
   window.addEventListener('hashchange',leerHash);
   if(!leerHash())pintar();
+  autoConectar();
   if(!navigator.bluetooth)estado('Este navegador no permite Bluetooth. Abra esta página en Chrome (Android) o use la imagen.','er');
 })();
 </script>
