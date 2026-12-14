@@ -179,10 +179,11 @@
   // Al abrir la página: si ya se autorizó antes una impresora, se conecta sin tocar nada
   async function autoConectar(){
     try{
-      if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return;
+      if(!navigator.bluetooth)return;
+      if(!navigator.bluetooth.getDevices){estado('Este navegador no recuerda la impresora: toque «Conectar impresora». (En chrome://flags active «Web Bluetooth new permissions backend» y reinicie Chrome.)');return;}
       var devs=await navigator.bluetooth.getDevices();
       var dev=devs.filter(function(d){return /^T0/.test(d.name||'');})[0];
-      if(!dev)return;
+      if(!dev){estado('Aún no hay una impresora recordada: toque «Conectar impresora» una vez y la próxima vez se conectará sola.');return;}
       estado('Buscando la impresora…');
       try{await usar(dev);}
       catch(e){estado('Impresora apagada o fuera de alcance. Al encenderla se conecta sola.');vigilar(dev);}
