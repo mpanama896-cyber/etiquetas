@@ -27,11 +27,6 @@
   .peq{font-size:12px;color:var(--mut)}
   a{color:var(--tx)}
   select,input{font:inherit;border:1px solid var(--bd);border-radius:10px;padding:10px;min-height:44px;background:#fff;color:var(--tx)}
-  input.cUlt{width:72px;min-height:36px;padding:4px 8px}
-  #cPeso{width:110px}
-  #cTabla{border-collapse:collapse;width:100%;font-size:14px}
-  #cTabla th,#cTabla td{border-bottom:1px solid var(--bd);padding:6px 8px;text-align:left}
-  #cTabla button{min-height:34px;padding:4px 10px;font-size:13px}
   @media print{
     @page{size:40mm 30mm;margin:0}
     body{background:#fff;padding:0;max-width:none}
@@ -53,26 +48,6 @@
   </div>
   <div id="estado" style="margin-top:10px">Sin conectar. Encienda la impresora y toque «Conectar impresora».</div>
   <div id="prog"><i></i></div>
-</div>
-
-<div class="card" id="cardCod">
-  <b>Codificar recipientes</b>
-  <p class="peq">Elija el tipo, escriba el peso y se genera el siguiente código. La tabla se guarda solo en este navegador.</p>
-  <div class="row">
-    <select id="cTipo"><option value="A">Basqueta ancha (A)</option><option value="D">Basqueta delgada (D)</option><option value="B">Balde (B)</option><option value="R">Recipiente (R)</option></select>
-    <input id="cPeso" type="number" inputmode="decimal" min="0" step="any" placeholder="Peso">
-    <select id="cUni"><option value="kg">kg</option><option value="g">g</option></select>
-    <button id="cGen">Generar e imprimir</button>
-  </div>
-  <div class="row" style="margin-top:10px"><span class="peq">Último código usado:</span>
-    <span class="peq">A-<input class="cUlt" data-p="A" type="number" min="0"></span>
-    <span class="peq">D-<input class="cUlt" data-p="D" type="number" min="0"></span>
-    <span class="peq">B-<input class="cUlt" data-p="B" type="number" min="0"></span>
-    <span class="peq">R-<input class="cUlt" data-p="R" type="number" min="0"></span>
-  </div>
-  <div id="cSig" class="peq" style="margin-top:6px"></div>
-  <div class="row" style="margin-top:10px"><button id="cCopiar" class="sec">Copiar tabla (para Excel)</button><button id="cBorrar" class="sec">Borrar tabla</button><span id="cMsg" class="peq"></span></div>
-  <div style="overflow-x:auto;margin-top:8px"><table id="cTabla"><thead><tr><th>Código</th><th>Tipo</th><th>Peso</th><th></th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div class="card">
@@ -267,48 +242,6 @@
     cargar({etiquetas:[{sabor:'Sabor de prueba',lote:'20000101-01-001',elab:f(h),vence:f(v),n:1,de:1}]});
   };
 
-  // ---- Codificación de recipientes (todo queda solo en este navegador) ----
-  var CK='cod_recipientes_v1',NOM={A:'Basqueta ancha',D:'Basqueta delgada',B:'Balde',R:'Recipiente'};
-  var cod={ult:{A:26,D:5,B:0,R:0},filas:[]};
-  try{var g=JSON.parse(localStorage.getItem(CK)||'null');if(g&&g.ult&&Array.isArray(g.filas))cod=g;}catch(e){}
-  function cGuardar(){try{localStorage.setItem(CK,JSON.stringify(cod));}catch(e){}}
-  function cTxtPeso(f){return String(f.peso).replace('.',',')+' '+f.uni;}
-  function cPintar(){
-    document.querySelectorAll('.cUlt').forEach(function(i){i.value=cod.ult[i.getAttribute('data-p')];});
-    var p=$('cTipo').value;$('cSig').textContent='Siguiente código: '+p+'-'+((parseInt(cod.ult[p],10)||0)+1);
-    var tb=$('cTabla').tBodies[0];tb.innerHTML='';
-    cod.filas.slice().reverse().forEach(function(f){
-      var tr=document.createElement('tr');
-      [f.codigo,NOM[f.codigo.charAt(0)],cTxtPeso(f)].forEach(function(t){var td=document.createElement('td');td.textContent=t;tr.appendChild(td);});
-      var td=document.createElement('td'),b=document.createElement('button');b.className='sec';b.textContent='Reimprimir';
-      b.onclick=function(){cargar({auto:true,etiquetas:[{codigo:f.codigo,peso:cTxtPeso(f)}]});};
-      td.appendChild(b);tr.appendChild(td);tb.appendChild(tr);
-    });
-  }
-  $('cTipo').onchange=cPintar;
-  document.querySelectorAll('.cUlt').forEach(function(i){i.onchange=function(){cod.ult[i.getAttribute('data-p')]=Math.max(0,parseInt(i.value,10)||0);cGuardar();cPintar();};});
-  $('cGen').onclick=function(){
-    var p=$('cTipo').value,pe=parseFloat(String($('cPeso').value).replace(',','.'));
-    if(!(pe>0)){$('cMsg').textContent='Escriba el peso.';return;}
-    $('cMsg').textContent='';
-    var n=(parseInt(cod.ult[p],10)||0)+1,f={codigo:p+'-'+n,peso:pe,uni:$('cUni').value};
-    cod.ult[p]=n;cod.filas.push(f);cGuardar();cPintar();$('cPeso').value='';$('cPeso').focus();
-    cargar({auto:true,etiquetas:[{codigo:f.codigo,peso:cTxtPeso(f)}]});
-  };
-  $('cPeso').onkeydown=function(e){if(e.key==='Enter')$('cGen').click();};
-  $('cCopiar').onclick=function(){
-    var t='Código\tTipo\tPeso\tUnidad\n'+cod.filas.map(function(f){return f.codigo+'\t'+NOM[f.codigo.charAt(0)]+'\t'+String(f.peso).replace('.',',')+'\t'+f.uni;}).join('\n');
-    var ok=function(){$('cMsg').textContent='Tabla copiada. Pegue en Excel.';};
-    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,function(){$('cMsg').textContent='No se pudo copiar.';});
-    else{var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok();}catch(e){$('cMsg').textContent='No se pudo copiar.';}ta.remove();}
-  };
-  $('cBorrar').onclick=function(){
-    if(!cod.filas.length||!confirm('¿Borrar toda la tabla? Los últimos códigos usados se mantienen.'))return;
-    cod.filas=[];cGuardar();cPintar();$('cMsg').textContent='Tabla borrada.';
-  };
-  cPintar();
-  window.addEventListener('hashchange',leerHash);
-  if(!leerHash())pintar();
   autoConectar();
   if(!navigator.bluetooth)estado('Este navegador no permite Bluetooth. Abra esta página en Chrome (Android) o use la imagen.','er');
 })();
