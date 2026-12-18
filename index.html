@@ -113,12 +113,14 @@
     var lote=String(e.lote||'');
     var sm=32;for(;sm>14;sm-=2){x.font='800 '+sm+'px "Courier New",monospace';if(x.measureText(lote).width<=iw)break;}
     x.fillText(lote,m,138);
+    // Basqueta (o n/de) en la fila de LOTE, a la derecha, para que no se monte sobre las fechas
+    var bq=e.n&&e.de?(e.n+'/'+e.de):(e.basqueta?String(e.basqueta):'');
+    if(bq){var bs=22;for(;bs>12;bs-=2){x.font='700 '+bs+'px system-ui,Arial,sans-serif';if(x.measureText(bq).width<=iw-80)break;}
+      var bw2=x.measureText(bq).width;x.fillText(bq,W-m-bw2,116);}
     // Fechas
     x.font='700 24px system-ui,Arial,sans-serif';
-    x.fillText('Elab: '+(e.elab||''),m,178);
-    x.fillText('Vence: '+(e.vence||''),m,206);
-    if(!e.n&&e.basqueta){x.font='700 22px system-ui,Arial,sans-serif';var bq=String(e.basqueta),bw2=x.measureText(bq).width;x.fillText(bq,W-m-bw2,180);}
-    if(e.n&&e.de){var b=e.n+'/'+e.de;x.font='700 22px system-ui,Arial,sans-serif';var bw=x.measureText(b).width;x.fillText(b,W-m-bw,180);}
+    x.fillText('Elab: '+(e.elab||''),m,174);
+    x.fillText('Vence: '+(e.vence||''),m,202);
     return c;
   }
 
